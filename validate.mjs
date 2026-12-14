@@ -85,6 +85,10 @@ const flattenSource=html.slice(html.indexOf('function flattenGoalCategories('),h
 const flatten=vm.runInNewContext(flattenSource+';flattenGoalCategories');
 const treeRows=flatten([{id:'a',parent:'root'},{id:'b',parent:'a'},{id:'c',parent:'root'}],'root');
 if(treeRows.map(x=>x.category.id+':'+x.depth).join()!=='a:0,b:1,c:0')throw Error('分类下拉层级错误');
+const localeRows=JSON.parse(html.match(/const UI_ROWS=(\[[^\n]+\]);/)?.[1]||'[]');
+const localeCodes=JSON.parse(html.match(/const UI_LANGS=(\[[^\n]+\]);/)?.[1]||'[]');
+if(localeCodes.join()!=='zh-CN,zh-TW,en,ja,ko,fr,de,es'||localeRows.length<100||localeRows.some(row=>row.length!==8||row.some(value=>!value)))throw Error('八语言词典不完整');
+if(!html.includes('id="language-switch"')||!html.includes('localizeStaticUI();')||!html.includes("wrapper.textContent=ui(label)")||!html.includes("ui(next.planned)"))throw Error('语言切换或动态表单翻译缺失');
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
