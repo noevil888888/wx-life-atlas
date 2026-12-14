@@ -149,6 +149,8 @@ const initialCardTest=vm.runInNewContext(earlyState+`
  ({grip:card.children.length===1,disabled:list.children[0].disabled});
  `);
 if(!initialCardTest.grip||!initialCardTest.disabled)throw Error('未加载 Notion 时初始卡片渲染失败');
+for(const token of ['id="appearance-theme"','id="appearance-layout"','wx-life-theme-v1','wx-life-layout-v1','data-wx-theme="celadon"','data-wx-theme="sand"','data-wx-theme="glacier"','data-wx-layout="atlas"','data-wx-layout="reading"'])if(!html.includes(token))throw Error('外观切换缺失: '+token);
+if(html.includes('WX THEME: STITCH'))throw Error('旧试用主题不应保留');
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
