@@ -44,14 +44,14 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
 .pain-detail select{max-width:100%;margin:6px 0}.pain-detail .map-add{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.tiny{font-size:12px;color:#9daec0}.section-kicker{font:11px Consolas,monospace;letter-spacing:1.3px;color:#80dcc5}.subheader{border-top:1px solid #2c394a;margin-top:16px;padding-top:14px}
 @media(max-width:850px){.pain-layout{grid-template-columns:1fr}.pain-register{grid-template-columns:1fr 1fr}}
 @media(max-width:500px){.pain-register{grid-template-columns:1fr}}
-.entry-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 6px;padding:12px;border-radius:14px;background:#132434;border:1px solid #305367}.entry-actions button{min-height:44px;font-weight:700}.entry-actions .entry-hint{font-size:12px;color:#b3c7d8;flex:1;min-width:180px}.entry-actions .save-state{font-size:12px;color:#92f1d3}.entry-actions .save-state.warn{color:#ffd59b}details[data-entry]{scroll-margin-top:24px}details[data-entry][open]{border:1px solid #4c907f;border-radius:10px;padding:10px;background:#152333}details[data-entry] summary{font-size:16px;color:#bcffe9}.entry-error{min-height:22px;color:#ffd29a;font-size:13px}.entry-success{border:1px solid #477865;color:#b8f6dc;background:#152d28;padding:8px 12px;border-radius:8px;margin-top:8px}.entry-actions button:focus-visible{outline:3px solid #a7ead7;outline-offset:3px}
+.entry-error:not(:empty){color:#ffd29a;font-size:13px;margin-top:10px}
 
 .status-helper{margin:10px 0;padding:10px 13px;border:1px solid #566b65;background:#1e302f;color:#e2f7e7;border-radius:9px;font-size:13px;line-height:1.7}.status-helper b{color:#e6ffe8}.status-helper .warning{color:#ffe3ad}.status-helper button{margin-left:8px;font-weight:700}.status-helper.success{border-color:#3c7565;background:#142b27}.status-helper.error{border-color:#b27869;background:#362b2a}.form-grid button[type=button]{cursor:pointer}.entry-feedback-info{font-size:12px;color:#a8c4cf;padding:6px 0}.entry-spotlight{outline:2px solid #76d8b8;outline-offset:2px}
 
 .cloud-state{border:1px solid #477a75;background:#0e2930;border-radius:13px;margin:14px 0 3px;padding:12px 15px;color:#c8f9ed;font-size:13px}.cloud-state.error{border-color:#a85652;background:#361d26;color:#ffc8ba}.cloud-state.wait{border-color:#877343;background:#2e281d;color:#f2d9a2}
-:is(#record-editor,#category-editor){width:min(540px,calc(100% - 28px));max-height:85dvh;overflow:auto;background:#132030;color:#e5edf6;border:1px solid #405269;border-radius:14px;padding:20px}
-:is(#record-editor,#category-editor)::backdrop{background:#050a13b8}
-:is(#record-editor,#category-editor) label{display:grid;gap:4px;margin-bottom:9px}
+:is(#record-editor,#category-editor,.entry-dialog){width:min(540px,calc(100% - 28px));max-height:85dvh;overflow:auto;background:#132030;color:#e5edf6;border:1px solid #405269;border-radius:14px;padding:20px}
+:is(#record-editor,#category-editor,.entry-dialog)::backdrop{background:#050a13b8}
+:is(#record-editor,#category-editor,.entry-dialog) label{display:grid;gap:4px;margin-bottom:9px}
 #category-form [hidden]{display:none}
 #goal-tree-manager{margin:12px 0}
 #goal-tree-manager .row{margin:8px 0}
@@ -70,6 +70,12 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
 .register-card-target{outline:2px solid #8ce9cf;outline-offset:-2px;background:#23454a!important}
 .register-reordering{user-select:none;cursor:grabbing}
 .register,.pain-register{grid-auto-flow:row;direction:ltr}
+.entry-dialog-form{display:grid;gap:8px}
+.entry-dialog-form input,.entry-dialog-form select{width:100%;box-sizing:border-box}
+.entry-dialog-form button{min-height:42px}
+.register-add-card{display:flex;align-items:center;justify-content:center;min-height:84px;align-self:stretch;border:1px dashed #416378;background:#142230;color:#a7ead7;border-radius:10px;font-size:32px;line-height:1;cursor:pointer}
+.register-add-card:hover:not(:disabled),.register-add-card:focus-visible{border-color:#9ce9d6;background:#1d3742;color:#c0ffed}
+.register-add-card:disabled{opacity:.45;cursor:default}
 </style><link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#080d16">
 </head><body><main><header><div class="row"><span class="eyebrow">◈ &nbsp; WUXIE / LIFE ATLAS</span><b>人生规划控制台</b></div><small class="editor-only">V2.0.3 &nbsp; / &nbsp; Notion双向同步</small><small class="public-only">公开查看</small></header><div id="cloud-state" class="cloud-state wait" role="status" aria-live="polite">正在验证 Cloudflare Access 身份并连接 Notion 数据库……</div>
@@ -77,7 +83,7 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
  <button type="button" id="sync-notion-now" class="primary" aria-label="从 Notion 读取最新数据">↻ 从 Notion 刷新</button>
  <span id="cloud-sync-time" class="dim" style="font-size:12px" role="status" aria-live="polite">尚未完成云端读取</span>
  <small class="dim" style="letter-spacing:0">前台每60秒检查 · 返回网页时检查</small>
-</div><h1 id="atlas-title">无邪人生目标树</h1><p>60 年终身预算 · 目标星图 × 痛点金字塔　<span class="eyebrow">LIFETIME BUDGET ATLAS</span></p><div class="entry-actions" id="entry-actions"><button type="button" class="primary" id="open-goal-entry">＋ 登记新目标</button><button type="button" class="primary" id="open-pain-entry">＋ 登记新痛点</button><span class="entry-hint">点击后展开表单；填写目标或痛点名称，再点“确认登记”。</span><span class="save-state" id="save-state" role="status" aria-live="polite">正在检测保存方式…</span></div><div class="status-helper" id="run-status" role="status" aria-live="polite"><b>交互状态：</b><span id="run-status-text" class="warning">尚未确认可用。如果点击登记无反应，请先下载 HTML 文件，使用 Windows 上的 Chrome 打开本地文件；不要直接在聊天文件预览中填写。</span><button type="button" id="run-self-check">检测按钮是否能响应</button></div><div class="stats"><div class="box"><span id="income-title">收入计划</span><strong id="income-total">—</strong><small id="income-breakdown">收入明细待同步</small></div><div class="box"><span>终身消费预算</span><strong id="budget-total">—</strong><small id="expense-breakdown">支出分类待同步</small></div><div class="box"><span>财富自由度（实际收入 − 实际支出）</span><strong id="wealth-freedom">—</strong><small id="actual-breakdown">实际数据待确认</small></div><div class="box"><span>已录入实际值 / 具体目标</span><strong id="count">—</strong></div></div>
+</div><h1 id="atlas-title">无邪人生目标树</h1><p>60 年终身预算 · 目标星图 × 痛点金字塔　<span class="eyebrow">LIFETIME BUDGET ATLAS</span></p><span id="save-state" hidden></span><div class="status-helper" id="run-status" role="status" aria-live="polite"><b>交互状态：</b><span id="run-status-text" class="warning">尚未确认可用。如果点击登记无反应，请先下载 HTML 文件，使用 Windows 上的 Chrome 打开本地文件；不要直接在聊天文件预览中填写。</span><button type="button" id="run-self-check">检测按钮是否能响应</button></div><div class="stats"><div class="box"><span id="income-title">收入计划</span><strong id="income-total">—</strong><small id="income-breakdown">收入明细待同步</small></div><div class="box"><span>终身消费预算</span><strong id="budget-total">—</strong><small id="expense-breakdown">支出分类待同步</small></div><div class="box"><span>财富自由度（实际收入 − 实际支出）</span><strong id="wealth-freedom">—</strong><small id="actual-breakdown">实际数据待确认</small></div><div class="box"><span>已录入实际值 / 具体目标</span><strong id="count">—</strong></div></div>
 <section class="panel pain-panel" id="pain-section">
   <div class="row between"><div><span class="section-kicker">PAIN → GOAL / PROBLEM ATLAS</span><h2>痛点金字塔</h2></div><small id="pain-count-note">20 个痛点</small></div>
   <div class="pain-layout">
@@ -89,7 +95,7 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
     <div class="pain-detail" id="pain-detail" aria-live="polite"></div>
   </div>
   <div class="subheader"><div class="row between"><b>痛点登记簿</b><small id="pain-matches"></small></div><div class="row"><input id="pain-q" placeholder="搜索痛点、分类或对应目标名称" aria-label="搜索痛点"><button id="clear-pain-filter">清除筛选</button><select id="pain-register-sort" aria-label="痛點排序"><option value="custom">自訂拖動</option><option value="name-asc">名稱 ↑</option><option value="name-desc">名稱 ↓</option><option value="created-desc">建立時間 · 最新</option><option value="created-asc">建立時間 · 最早</option></select></div><div id="pain-register" class="pain-register"></div></div>
-  <details id="pain-entry" data-entry><summary>＋ 继续登记痛点</summary><form id="pain-add-form" class="form-grid" novalidate><label>痛点名称<input id="new-pain-name" required maxlength="100" placeholder="填写真实需要解决的问题"></label><label>所属分类<select id="new-pain-tier"><option value="P0">刚需</option><option value="P1">软需</option><option value="P2">无需</option></select></label><label>补充说明（选填）<input id="new-pain-note" maxlength="230" placeholder="具体场景、影响等"></label><button class="primary" type="button" id="confirm-pain-add">确认登记痛点</button></form><div class="entry-error" id="pain-entry-feedback" role="status" aria-live="polite"></div></details>
+  
 </section>
 <div class="layout"><section class="stage"><div class="toolbar"><b>目标星图</b><button id="home">总览</button><button id="back">上一级</button><div class="tools"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="reset">复位视角</button><button id="toggle-orbit" type="button">暂停旋转</button></div></div><div id="scene"><canvas aria-label="三维目标树，可用右侧节点列表浏览相同内容"></canvas></div><div class="caption">拖动旋转 · 滚轮缩放 · 点击节点进入下一层　｜　预算越大，球体越大、越靠近中心；未填预算位于最外层</div></section><aside id="detail"></aside></div>
 <section class="panel"><details open><summary>目标登记簿 <small id="goal-count-note">　GOAL INDEX / 30</small></summary><div class="row"><input id="q" aria-label="搜索目标" placeholder="搜索目标名称或分类"><select id="filter" aria-label="按分类筛选"><option value="">全部分类</option><option value="G001">现金财富积累目标</option><option value="G002">生活物质与消费目标</option><option value="G003">投资资产目标</option></select><select id="goal-register-sort" aria-label="目标排序"><option value="custom">自訂拖動</option><option value="name-asc">名稱 ↑</option><option value="name-desc">名稱 ↓</option><option value="created-desc">建立時間 · 最新</option><option value="created-asc">建立時間 · 最早</option><option value="amount-desc">計畫金額 ↓</option><option value="amount-asc">計畫金額 ↑</option><option value="actual-desc">實際金額 ↓</option><option value="actual-asc">實際金額 ↑</option></select><small id="matches"></small></div><div id="register" class="register"></div>
@@ -103,14 +109,15 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
  </div>
  <ul id="goal-category-list" aria-label="目标树分类"></ul>
 </details>
-<details class="subheader" id="goal-entry" data-entry><summary>＋ 新增目标</summary>
-<form id="goal-add-form" class="form-grid" novalidate>
+</details></section><section class="panel"><details><summary>60 年资金推演 <small>　SCENARIO LAB</small></summary><p>独立工资情景测算，不计入顶部计划收入或实际收入。支出读取全部支出分类，空金额待确认。</p><label>假设税后月薪（元） <input id="salary" type="number" min="0" step="100" value="15000"></label><p id="scenario"></p><small>固定工资 × 720 个月；不计起始现金、通胀、收益、退休变化或未登记支出。均摊不代表实际购买能力。</small></details></section><footer class="row between"><div>当前正式源码 V2.0.3（基于已上线 V2.0.2）　｜　所有金额为人民币；Notion 是唯一云端数据源；原有历史不删除</div><div class="tools"><button id="exporter">导出全部登记</button><button id="importer">导入备份</button><a class="public-only" href="/">管理入口 · 需要登录</a><input type="file" id="file" accept=".json" hidden></div></footer><div id="msg" role="status"></div></main>
+<dialog id="goal-entry" class="entry-dialog" aria-labelledby="goal-entry-title"><h2 id="goal-entry-title">新增目標</h2>
+<form id="goal-add-form" class="entry-dialog-form" novalidate>
 <label>所属分类<select id="new-goal-category" required><option value="">请选择所属分类</option></select></label>
 <label>新目标名称<input id="new-goal-name" required maxlength="100" placeholder="填写新目标"></label>
 <label><span id="new-goal-amount-label">计划金额（元，可不填）</span><input id="new-goal-budget" type="number" min="0" step="0.01" placeholder="待确认"></label>
 <label>说明（选填）<input id="new-goal-note" maxlength="250" placeholder="数量、周期或交付条件"></label>
-<button class="primary" type="button" id="confirm-goal-add">确认登记新目标</button></form><div class="entry-error" id="goal-entry-feedback" role="status" aria-live="polite"></div>
-<p class="tiny">点击登记簿中的条目可修改或删除。金额留空表示「待确认」。</p><p class="entry-feedback-info">若按钮点击后没有任何反馈：若无法登记，请查看网页顶部的云端连接状态；本版必须在线登录才能写入 Notion。</p></details></details></section><section class="panel"><details><summary>60 年资金推演 <small>　SCENARIO LAB</small></summary><p>独立工资情景测算，不计入顶部计划收入或实际收入。支出读取全部支出分类，空金额待确认。</p><label>假设税后月薪（元） <input id="salary" type="number" min="0" step="100" value="15000"></label><p id="scenario"></p><small>固定工资 × 720 个月；不计起始现金、通胀、收益、退休变化或未登记支出。均摊不代表实际购买能力。</small></details></section><footer class="row between"><div>当前正式源码 V2.0.3（基于已上线 V2.0.2）　｜　所有金额为人民币；Notion 是唯一云端数据源；原有历史不删除</div><div class="tools"><button id="exporter">导出全部登记</button><button id="importer">导入备份</button><a class="public-only" href="/">管理入口 · 需要登录</a><input type="file" id="file" accept=".json" hidden></div></footer><div id="msg" role="status"></div></main>
+<button class="primary" type="submit" id="confirm-goal-add">确认登记新目标</button><button type="button" id="close-goal-entry">關閉</button></form><div class="entry-error" id="goal-entry-feedback" role="status" aria-live="polite"></div></dialog>
+<dialog id="pain-entry" class="entry-dialog" aria-labelledby="pain-entry-title"><h2 id="pain-entry-title">新增痛點</h2><form id="pain-add-form" class="entry-dialog-form" novalidate><label>痛点名称<input id="new-pain-name" required maxlength="100" placeholder="填写真实需要解决的问题"></label><label>所属分类<select id="new-pain-tier"><option value="P0">刚需</option><option value="P1">软需</option><option value="P2">无需</option></select></label><label>补充说明（选填）<input id="new-pain-note" maxlength="230" placeholder="具体场景、影响等"></label><button class="primary" type="submit" id="confirm-pain-add">确认登记痛点</button><button type="button" id="close-pain-entry">關閉</button></form><div class="entry-error" id="pain-entry-feedback" role="status" aria-live="polite"></div></dialog>
 <dialog id="record-editor" aria-labelledby="record-title">
  <form id="record-form">
   <h2 id="record-title"></h2>
@@ -174,7 +181,14 @@ function markRegisterCard(card,id){
  }
  return card;
 }
-function register(){const query=el('q').value.trim().toLowerCase();const matches=goals.filter(n=>underGoalCategory(n,el('filter').value)&&(goalPath(n)+' '+n.name).toLowerCase().includes(query)).sort((a,b)=>(a.registerRank??Infinity)-(b.registerRank??Infinity)||budgetOrder(a,b));el('matches').textContent=matches.length+' 项';el('register').replaceChildren(...matches.map(n=>{const item=button('',()=>editRegisteredGoal(n.id));item.className='item';item.innerHTML=`<span><small class="dim">${esc(goalPath(n))}</small><br>${esc(n.name)}</span><small>${n.budget==null?'金额待填写':money(n.budget)}</small>`;return markRegisterCard(item,n.id)}));if(!matches.length)el('register').textContent='没有匹配的目标。'}
+function appendRegisterAddCard(container,kind){
+ if(readOnlyView)return;
+ const card=document.createElement('button');card.type='button';card.className='register-add-card';card.textContent='＋';
+ card.setAttribute('aria-label',kind==='goal'?'新增目標':'新增痛點');
+ card.disabled=!cloudSnapshot;
+ card.addEventListener('click',()=>openEntry(kind));container.append(card);
+}
+function register(){const query=el('q').value.trim().toLowerCase();const matches=goals.filter(n=>underGoalCategory(n,el('filter').value)&&(goalPath(n)+' '+n.name).toLowerCase().includes(query)).sort((a,b)=>(a.registerRank??Infinity)-(b.registerRank??Infinity)||budgetOrder(a,b));el('matches').textContent=matches.length+' 项';el('register').replaceChildren(...matches.map(n=>{const item=button('',()=>editRegisteredGoal(n.id));item.className='item';item.innerHTML=`<span><small class="dim">${esc(goalPath(n))}</small><br>${esc(n.name)}</span><small>${n.budget==null?'金额待填写':money(n.budget)}</small>`;return markRegisterCard(item,n.id)}));if(!matches.length&&readOnlyView)el('register').textContent='没有匹配的目标。';appendRegisterAddCard(el('register'),'goal')}
 function refresh(){el('count').textContent=Object.keys(records).length+' / '+goals.length;detail();register();draw()}
 function simulate(){const salary=el('salary').valueAsNumber;el('scenario').textContent=Number.isFinite(salary)&&salary>=0?`每月仅扣消费后：${money(salary-8168716/720)}　｜　60 年扣除消费及投资本金后：${money(salary*720-8198716)}　｜　再预留温饱备用金后：${money(salary*720-8361716)}`:'请输入非负月薪。'}el('salary').oninput=simulate;simulate();el('filter').onchange=register;el('q').oninput=register;el('home').onclick=()=>route(root.id);el('back').onclick=()=>selected.parent&&route(selected.parent);
 el('exporter').onclick=()=>{const anchor=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify({version:'V1.7',records},null,2)],{type:'application/json'}));anchor.href=url;anchor.download='无邪目标树-V1.7-实际记录.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};el('importer').onclick=()=>el('file').click();el('file').onchange=async()=>{try{const file=el('file').files[0];if(!file)return;if(file.size>100000)throw Error();const data=JSON.parse(await file.text());if(data.version!=='V1.7'||!data.records||typeof data.records!=='object'||Array.isArray(data.records)||Object.entries(data.records).some(([id,val])=>!valid(id,val)))throw Error();if(Object.keys(data.records).some(id=>id in records&&records[id]!==data.records[id])&&!confirm('备份含不同的实际值，要覆盖这些同一目标的记录吗？'))return;Object.assign(records,data.records);save()}catch{el('msg').textContent='无法读取备份：请使用 V1.7 导出的有效记录。'}finally{el('file').value=''}};
@@ -349,14 +363,14 @@ function painLinkLabel(goal){
 function renderPainDetail(){const p=painById(painFocus);if(!p){el('pain-detail').textContent='请选择痛点';return}const linked=linkedIds(p);const box=el('pain-detail');box.innerHTML='<small class="section-kicker">痛点详情</small><h3>'+esc(p.name)+'</h3><p class="tiny">'+esc(painPath(p.tier))+'</p><p>'+esc(p.note||'具体情况待补充。')+'</p><h3>对应目标</h3><div class="mapped" id="mapped-goals"></div><div class="map-add"><select id="pain-select-goal" aria-label="选择要关联的目标"><option value="">选择已有目标…</option></select><button type="button" class="primary" id="pain-link">关联目标</button></div><p class="tiny">不能直接对应的痛点，先保留“待登记目标”；新增目标后再关联。关联不等于已经解决。</p>';
 const area=el('mapped-goals');if(!linked.length)area.innerHTML='<span class="tiny">待登记对应目标</span>';else for(const id of linked){let b=document.createElement('button');b.className='chip';b.textContent=nodes.get(id).name;b.title='点击查看对应目标';b.onclick=()=>route(id);area.append(b)}
 const opts=el('pain-select-goal');for(const goal of painLinkTargets(cloudSnapshot)){const opt=document.createElement('option');opt.value=goal.id;opt.textContent=painLinkLabel(goal);opts.append(opt)}el('pain-link').onclick=()=>{const id=opts.value;if(!id||linked.includes(id))return;const arr=Array.isArray(painLinks[p.id])?painLinks[p.id]:[];painLinks[p.id]=[...new Set([...arr,id])];persistV18(linksKey,painLinks);renderPain()}}
-function renderPainRegister(){let query=el('pain-q').value.trim().toLowerCase();const items=allPains().filter(p=>(painTierFilter===null||belongsToPainCategory(p.tier,painTierFilter))&&[p.name,painPath(p.tier),...linkedIds(p).map(id=>nodes.get(id)?.name||'')].join(' ').toLowerCase().includes(query));el('pain-count-note').textContent=allPains().length+' 个痛点';el('pain-matches').textContent='匹配 '+items.length+' 项';const target=el('pain-register');target.replaceChildren();for(const p of items){const b=document.createElement('button');b.className='item pain-item'+(painFocus===p.id?' active-pain':'');b.innerHTML='<small>'+esc(painPath(p.tier))+'</small><strong>'+esc(p.name)+'</strong><span class="tag">'+(linkedIds(p).length?linkedIds(p).map(id=>esc(nodes.get(id)?.name||'')).join('、'):'待登记对应目标')+'</span>';b.onclick=()=>{painFocus=p.id;renderPain();openRecordEditor('pains',p.id)};target.append(markRegisterCard(b,p.id))}if(!items.length)target.textContent='没有匹配的痛点。'}
+function renderPainRegister(){let query=el('pain-q').value.trim().toLowerCase();const items=allPains().filter(p=>(painTierFilter===null||belongsToPainCategory(p.tier,painTierFilter))&&[p.name,painPath(p.tier),...linkedIds(p).map(id=>nodes.get(id)?.name||'')].join(' ').toLowerCase().includes(query));el('pain-count-note').textContent=allPains().length+' 个痛点';el('pain-matches').textContent='匹配 '+items.length+' 项';const target=el('pain-register');target.replaceChildren();for(const p of items){const b=document.createElement('button');b.className='item pain-item'+(painFocus===p.id?' active-pain':'');b.innerHTML='<small>'+esc(painPath(p.tier))+'</small><strong>'+esc(p.name)+'</strong><span class="tag">'+(linkedIds(p).length?linkedIds(p).map(id=>esc(nodes.get(id)?.name||'')).join('、'):'待登记对应目标')+'</span>';b.onclick=()=>{painFocus=p.id;renderPain();openRecordEditor('pains',p.id)};target.append(markRegisterCard(b,p.id))}if(!items.length&&readOnlyView)target.textContent='没有匹配的痛点。';appendRegisterAddCard(target,'pain')}
 function renderPain(){
  const eligible=pain=>painTierFilter===null||belongsToPainCategory(pain.tier,painTierFilter);
  if(!allPains().some(pain=>pain.id===painFocus&&eligible(pain)))painFocus=allPains().find(eligible)?.id??null;
  renderPyramid();renderPainDetail();renderPainRegister();
 }
 el('all-pains').onclick=()=>{painTierFilter=null;renderPain()};el('clear-pain-filter').onclick=()=>{painTierFilter=null;el('pain-q').value='';renderPain()};el('pain-q').oninput=renderPainRegister;
-el('pain-add-form').onsubmit=e=>{e.preventDefault();const name=el('new-pain-name').value.trim(),tier=el('new-pain-tier').value,note=el('new-pain-note').value.trim(),feedback=el('pain-entry-feedback');if(!name){feedback.textContent='请先填写痛点名称（必填）。';el('new-pain-name').focus();return}if(!tiers.some(t=>t.id===tier)){feedback.textContent='请选择有效层级。';return}const next=allPains().reduce((n,p)=>Math.max(n,Number(p.id.slice(1))),0)+1;const pain={id:'P'+String(next).padStart(3,'0'),name,tier,note:note||'对应目标待确认。',goals:[]};extraPains.push(pain);const saved=persistV18(painsKey,extraPains);painFocus=pain.id;painTierFilter=null;el('new-pain-name').value='';el('new-pain-note').value='';renderPain();feedback.innerHTML='<div class="entry-success">'+esc(name)+(saved?' 已登记并保存在当前浏览器':' 已加入当前页面，但未持久保存；请导出备份')+'。</div>';feedback.scrollIntoView({block:'nearest'});el('msg').textContent=saved?'登记成功：'+name+'。已保存至当前浏览器。':'登记成功但无法持久保存：'+name+'。请导出备份。'};
+el('pain-add-form').onsubmit=e=>{e.preventDefault();el('pain-entry-feedback').textContent='请连接 Notion 后登记痛点。'};
 function formatWan(amount){
  if(!Number.isFinite(amount))return '待确认';
  if(amount===0)return '0 元';
@@ -385,23 +399,24 @@ el('file').onchange=async()=>{try{const file=el('file').files[0];if(!file)return
  const collisions=Object.entries(data.records).some(([id,val])=>id in records&&records[id]!==val);if(collisions&&!confirm('部分同一目标的实际值不同，是否用备份值覆盖？'))return;
  Object.assign(records,data.records);persistV18(goalsKey,customGoals);persistV18(painsKey,extraPains);persistV18(linksKey,painLinks);localStorage.setItem(key,JSON.stringify(records));updateBudgetView();refresh();simulateV18();renderPain();el('msg').textContent='已合并有效备份，原有目标和痛点没有被删除。';
  }catch(err){el('msg').textContent='无法读取备份：'+err.message}finally{el('file').value=''}};
-function openEntry(which){const goal=which==='goal',entry=el(goal?'goal-entry':'pain-entry');entry.open=true;entry.scrollIntoView({behavior:'smooth',block:'center'});const focusId=goal?'new-goal-name':'new-pain-name';try{el(focusId).focus({preventScroll:true})}catch{el(focusId).focus()}el(goal?'goal-entry-feedback':'pain-entry-feedback').textContent='填写名称后，点击「确认登记」保存。'}
-el('open-goal-entry').addEventListener('click',()=>openEntry('goal'));
-el('open-pain-entry').addEventListener('click',()=>openEntry('pain'));
-function submitDirect(formId,feedbackId){
- const form=el(formId), feedback=el(feedbackId);
- try{
-  if(!form||typeof form.onsubmit!=='function')throw new Error('登记处理程序未绑定');
-  form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
- }catch(error){
-  const reason=String(error?.message||error).slice(0,220);
-  feedback.textContent='登记脚本发生错误：'+reason+'。请尝试下载文件后用 Chrome 打开。';
-  const status=el('run-status');status.classList.add('error');
-  el('run-status-text').textContent='运行异常：'+reason;
- }
+function openEntry(which){
+ if(readOnlyView||!cloudReady||cloudBusy||cloudSyncing)return;
+ const goal=which==='goal',entry=el(which+'-entry');
+ if(entry.open)return;
+ el(which+'-entry-feedback').textContent='';
+ if(goal){
+   const filter=el('filter').value,select=el('new-goal-category');
+   if(filter&&[...select.options].some(option=>option.value===filter))select.value=filter;
+   updateNewGoalAmountLabel();
+ }else if(['P0','P1','P2'].includes(painTierFilter))el('new-pain-tier').value=painTierFilter;
+ entry.showModal();
+ el(goal?'new-goal-name':'new-pain-name').focus();
 }
-el('confirm-goal-add').addEventListener('click',()=>submitDirect('goal-add-form','goal-entry-feedback'));
-el('confirm-pain-add').addEventListener('click',()=>submitDirect('pain-add-form','pain-entry-feedback'));
+for(const kind of ['goal','pain']){
+ const dialog=el(kind+'-entry');
+ el('close-'+kind+'-entry').addEventListener('click',()=>{if(!cloudBusy)dialog.close()});
+ dialog.addEventListener('cancel',event=>{if(cloudBusy)event.preventDefault()});
+}
 let checkCount=0;
 el('run-self-check').addEventListener('click',()=>{checkCount++;el('run-status-text').textContent='按钮已响应（第'+checkCount+'次）。可以登记。若刷新后找不到新增目标，请导出备份并在 Chrome 中打开。';el('run-status').classList.add('success');el('run-status').classList.remove('error')});
 let framed=false;try{framed=window.self!==window.top}catch{framed=true}
@@ -542,7 +557,8 @@ function cloudStatus(message,kind='ok'){
  cloudEl.textContent=message;cloudEl.className='cloud-state'+(kind==='ok'?'':kind==='wait'?' wait':' error');
 }
 function blockActions(block){
- for(const id of ['confirm-goal-add','confirm-pain-add','pain-link','goal-root-rename','goal-category-add']){const b=el(id);if(b)b.disabled=block}
+ for(const id of ['confirm-goal-add','confirm-pain-add','close-goal-entry','close-pain-entry','pain-link','goal-root-rename','goal-category-add']){const b=el(id);if(b)b.disabled=block}
+ for(const card of document.querySelectorAll('.register-add-card'))card.disabled=block;
 }
 async function cloudApi(path,method='GET',body){
  if(readOnlyView){
@@ -668,18 +684,20 @@ el('goal-add-form').onsubmit=async event=>{
    el('new-goal-name').value='';el('new-goal-budget').value='';el('new-goal-note').value='';
    createdId=result.goal.id;return '✓ 已登记 '+name+'，并保存到 Notion 云端。';
  },feedback);
- if(createdId&&nodes.has(createdId))route(createdId);
+ if(createdId){el('goal-entry').close();if(nodes.has(createdId))route(createdId);}
 };
 el('pain-add-form').onsubmit=async event=>{
  event.preventDefault();const feedback=el('pain-entry-feedback');
  if(!cloudReady){feedback.textContent='未连接 Notion，不能保存。';return}
  const name=el('new-pain-name').value.trim(),tier=el('new-pain-tier').value,note=el('new-pain-note').value.trim();
  if(!name){feedback.textContent='请填写痛点名称';return}
+ let createdId=null;
  await withCloudSave(async()=>{
    const result=await cloudApi('/api/pains','POST',{name,tier,note,links:[]});
-   el('new-pain-name').value='';el('new-pain-note').value='';painFocus=result.pain.id;
+   el('new-pain-name').value='';el('new-pain-note').value='';painFocus=result.pain.id;createdId=result.pain.id;
    return '✓ 已登记 '+name+'，并保存到 Notion 云端。';
  },feedback);
+ if(createdId)el('pain-entry').close();
 };
 // 关联按钮会被原渲染方法重新生成，包装渲染以保证每次都调用服务器保存。
 const legacyPainDetail=renderPainDetail;
@@ -922,7 +940,7 @@ async function syncFromNotion(source='manual'){
  if(cloudBusy||cloudSyncing||registerDrag)return;
  if(source!=='startup'&&source!=='manual'&&document.visibilityState!=='visible')return;
  // 不自动覆盖用户尚未保存的表单或弹窗输入。
- if(el('record-editor').open||categoryDialog.open){
+ if(el('record-editor').open||categoryDialog.open||el('goal-entry').open||el('pain-entry').open){
    if(source==='manual')el('msg').textContent='请先保存或关闭当前编辑弹窗，再同步 Notion。';
    return;
  }

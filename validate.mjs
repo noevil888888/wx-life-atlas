@@ -77,6 +77,8 @@ const sampleRows=[{id:'a',name:'B',createdAt:'2026-01-01',budget:10,actual:2,reg
 for(const [mode,expected] of [['name-asc','b,a,c'],['created-desc','b,a,c'],['amount-asc','c,a,b'],['amount-desc','a,c,b'],['actual-desc','b,a,c']])if(reg.sortRegisterRows(sampleRows,mode).map(r=>r.id).join()!==expected)throw Error('排序规则错误: '+mode);
 const desired=reg.sortRegisterRows(sampleRows,'name-asc');const changes=reg.planRegisterRanks(desired);for(const x of changes)x.row.registerOrder=x.rank;if(reg.registerNeedsSync(desired,'name-asc'))throw Error('排序值未持久化到同一顺序');
 if(!html.includes('id="goal-register-sort"')||!html.includes('id="pain-register-sort"')||!worker.includes("'登记排序':{number:rank}"))throw Error('Notion 双端排序缺失');
+for(const name of ['<dialog id="goal-entry"','<dialog id="pain-entry"','function appendRegisterAddCard(','appendRegisterAddCard(el(\'register\'),\'goal\')','appendRegisterAddCard(target,\'pain\')','entry.showModal()'])if(!html.includes(name))throw Error('末尾新增卡片功能缺失: '+name);
+for(const name of ['id="entry-actions"','id="open-goal-entry"','id="open-pain-entry"','<details id="pain-entry"','<details class="subheader" id="goal-entry"'])if(html.includes(name))throw Error('不应保留旧登记入口: '+name);
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
