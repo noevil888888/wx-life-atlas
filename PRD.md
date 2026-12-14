@@ -4,7 +4,7 @@
 
 | 文档属性 | 内容 |
 | --- | --- |
-| 文档版本 | PRD 1.18｜2026-12-14 |
+| 文档版本 | PRD 1.19｜2026-12-14 |
 | 正式开发基线 | V2.0.3｜GitHub `main` |
 | 本文记录的生产部署 | V2.0.3 · GitHub Actions 第 29 次部署 · `664bd58` |
 | 归属 | 地球Online财富自由项目｜无邪人生目标树 |
@@ -209,3 +209,7 @@ GitHub Secrets：CLOUDFLARE_API_TOKEN（账户范围 Pages Edit）、CLOUDFLARE_
 V2.0.3 在 `main` 维护。第 29 次部署对应提交 `664bd58`，可凭提交和部署记录核对这一版。后续保留历史部署和 Notion 业务数据。
 
 依据为第 29 次部署对应的 `site/index.html`、`site/_worker.js`、部署工作流和线上公开页。 [部署记录](https://github.com/19375395549/wuxie-life-atlas/actions/runs/46024775556) · [对应源码](https://github.com/19375395549/wuxie-life-atlas/tree/664bd587f880c514443b3c93e195cf219cece763)
+
+## UI 主题试用：Stitch 方案一（电影感宇宙天文台）
+
+2026-12-14：仅在 `site/index.html` 原样式末尾追加主题 CSS。参考 Stitch 设计 `29fb075a58eb4748b522de60ee542af9` 的深空背景、蓝紫星云、金/青/翡翠色强调与玻璃卡片。保留原有页面结构、Canvas 三维渲染、星球造型、旋转/拖动/缩放、金字塔结构、全部脚本、财务算法和 Notion API。未引入 Stitch 演示数据、模拟星球、外部字体或脚本。试用效果及真实设备验收待确认。
