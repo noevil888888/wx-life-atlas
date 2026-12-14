@@ -107,6 +107,32 @@ const testPain=[{id:'P001',pageId:'pain-page-id',links:['G002-01']}],dualSchema=
 if(JSON.stringify(newRelation({painId:'P001'},testPain,dualSchema))!==JSON.stringify({relation:[{id:'pain-page-id'}]})||newRelation({},testPain,dualSchema)!==null)throw Error('新目标双向关联错误');
 let rejectedMissingPain=false;try{newRelation({painId:'P999'},testPain,dualSchema)}catch{rejectedMissingPain=true}if(!rejectedMissingPain)throw Error('无效痛点不能创建关联目标');
 let rejectedOneWay=false;try{newRelation({painId:'P001'},testPain,{'对应痛点':{type:'relation',relation:{type:'single_property'}}})}catch{rejectedOneWay=true}if(!rejectedOneWay||!worker.includes("props['对应痛点']=painRelation"))throw Error('必须使用双向 Notion Relation');
+if(!html.includes("el('mapped-goal-add').append(linkedGoalAddButton(p.id))")||!html.includes("group.append(addButton);\n   for(const goal of painLinkTargets(cloudSnapshot))"))throw Error('关联新增按钮位置错误');
+if(!html.includes("id=\"mapped-goal-add\"")||!html.includes('不能直接对应的痛点，先保留“待登记目标”；新增目标后再关联。关联不等于已经解决。'))throw Error('痛点详情布局缺失');
+const orbitSource=html.slice(html.indexOf('const motionPreference=matchMedia'),html.indexOf('</script>',html.indexOf('const motionPreference=matchMedia')));
+const orbitTest=vm.runInNewContext(`
+ let yaw=0,draws=0,drag=null,visible=true,modal=false,next=0;
+ const queue=new Map(),listeners={},button={};
+ const el=()=>button,ui=x=>x,matchMedia=()=>({matches:false,addEventListener(){}});
+ const window={innerWidth:1000,innerHeight:800,addEventListener(){}};
+ const document={hidden:false,querySelector:()=>modal?{}:null,addEventListener:(key,fn)=>listeners[key]=fn};
+ const canvas={getBoundingClientRect:()=>({width:500,height:400,top:visible?10:1000,bottom:visible?410:1400,left:10,right:510})};
+ const draw=()=>draws++,releaseAtlasDrag=()=>{drag=null};
+ const requestAnimationFrame=fn=>{queue.set(++next,fn);return next},cancelAnimationFrame=id=>queue.delete(id);
+ `+orbitSource+`
+ function tick(t){const items=[...queue.values()];queue.clear();for(const fn of items)fn(t)}
+ tick(0);tick(40);const initial=draws;
+ visible=false;tick(80);tick(120);const offscreen=draws;
+ visible=true;tick(160);tick(200);const resumed=draws;
+ modal=true;tick(240);tick(280);const dialogPaused=draws;
+ modal=false;tick(320);tick(360);const dialogResumed=draws;
+ button.onclick();const stopped=queue.size;
+ button.onclick();tick(400);tick(440);const restarted=draws;
+ document.hidden=true;listeners.visibilitychange();const hiddenStopped=queue.size;
+ document.hidden=false;listeners.visibilitychange();tick(480);tick(520);
+ ({initial,offscreen,resumed,dialogPaused,dialogResumed,stopped,restarted,hiddenStopped,final:draws,yaw});
+ `);
+if(orbitTest.initial!==1||orbitTest.offscreen!==1||orbitTest.resumed!==2||orbitTest.dialogPaused!==2||orbitTest.dialogResumed!==3||orbitTest.stopped!==0||orbitTest.restarted!==4||orbitTest.hiddenStopped!==0||orbitTest.final!==5||orbitTest.yaw<=0)throw Error('星图自动旋转恢复测试失败: '+JSON.stringify(orbitTest));
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
