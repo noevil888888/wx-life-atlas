@@ -273,17 +273,38 @@ async function queryAll(env,id){
   return results;
 }
 const GOAL_CODE = /^G00[123]-\d{2,}$/;
-function asGoal(page){const p=page.properties||{};const code=readPlain(p[GOAL_FIELDS.id]).trim();return {id:code||page.id,pageId:page.id,name:readPlain(p[GOAL_FIELDS.name]),parent:readPlain(p[GOAL_FIELDS.parent]),branch:readSelect(p[GOAL_FIELDS.branch])||(GOAL_CODE.test(code)?code.slice(0,4):''),budget:numberOrNull(p[GOAL_FIELDS.budget]?.number),type:readSelect(p[GOAL_FIELDS.type]),actual:numberOrNull(p[GOAL_FIELDS.actual]?.number),note:readPlain(p[GOAL_FIELDS.note]??p['说明'])};}
-function asPain(page,idByPage){const p=page.properties||{};const relation=p[PAIN_FIELDS.relation];const related=(relation?.relation||[]).map(x=>idByPage[x.id]).filter(Boolean);const listed=readPlain(p[PAIN_FIELDS.links]).split(/[，,\s]+/).filter(x=>/^G00[123]-\d{2,}$/.test(x));const tierName=readSelect(p[PAIN_FIELDS.tier]);const tier=tierName;return {id:readPlain(p[PAIN_FIELDS.id]),pageId:page.id,name:readPlain(p[PAIN_FIELDS.name]),tier,note:readPlain(p[PAIN_FIELDS.note]),links:[...new Set(Array.isArray(relation?.relation)?related:listed)]};}
+function asGoal(page){const p=page.properties||{};const code=readPlain(p[GOAL_FIELDS.id]).trim();return {id:code||page.id,pageId:page.id,createdAt:page.created_time||'',registerOrder:numberOrNull(p['登记排序']?.number),name:readPlain(p[GOAL_FIELDS.name]),parent:readPlain(p[GOAL_FIELDS.parent]),branch:readSelect(p[GOAL_FIELDS.branch])||(GOAL_CODE.test(code)?code.slice(0,4):''),budget:numberOrNull(p[GOAL_FIELDS.budget]?.number),type:readSelect(p[GOAL_FIELDS.type]),actual:numberOrNull(p[GOAL_FIELDS.actual]?.number),note:readPlain(p[GOAL_FIELDS.note]??p['说明'])};}
+function asPain(page,idByPage){const p=page.properties||{};const relation=p[PAIN_FIELDS.relation];const related=(relation?.relation||[]).map(x=>idByPage[x.id]).filter(Boolean);const listed=readPlain(p[PAIN_FIELDS.links]).split(/[，,\s]+/).filter(x=>/^G00[123]-\d{2,}$/.test(x));const tierName=readSelect(p[PAIN_FIELDS.tier]);const tier=tierName;return {id:readPlain(p[PAIN_FIELDS.id]),pageId:page.id,createdAt:page.created_time||'',registerOrder:numberOrNull(p['登记排序']?.number),name:readPlain(p[PAIN_FIELDS.name]),tier,note:readPlain(p[PAIN_FIELDS.note]),links:[...new Set(Array.isArray(relation?.relation)?related:listed)]};}
 const REGISTER_ORDER_CODE='CAT:REGISTER-ORDER';
 function registerOrderPage(pages,fields){
  return pages.filter(page=>readPlain(page.properties?.[fields.id])===REGISTER_ORDER_CODE).sort((a,b)=>String(b.last_edited_time||'').localeCompare(String(a.last_edited_time||''))||a.id.localeCompare(b.id))[0];
 }
+const REGISTER_MODES=['custom','name-asc','name-desc','created-desc','created-asc','amount-desc','amount-asc','actual-desc','actual-asc'];
+function registerConfig(page,fields){
+ try{const data=JSON.parse(readPlain(page?.properties?.[fields.note]));
+   if(Array.isArray(data))return {mode:'custom',customIds:data};
+   if(data&&REGISTER_MODES.includes(data.mode))return {mode:data.mode,customIds:Array.isArray(data.customIds)?data.customIds:[]};
+ }catch{}
+ return {mode:'custom',customIds:[]};
+}
 function registerOrderRows(rows,page,fields){
- let ids=[];
- try{const data=JSON.parse(readPlain(page?.properties?.[fields.note]));if(Array.isArray(data))ids=data;}catch{}
- const rank=new Map(ids.filter(id=>typeof id==='string').map((id,index)=>[id,index]));
- return [...rows].sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||0);
+ const rank=new Map(registerConfig(page,fields).customIds.map((id,index)=>[id,index]));
+ return [...rows].sort((a,b)=>(a.registerOrder??Infinity)-(b.registerOrder??Infinity)||(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||String(a.createdAt).localeCompare(String(b.createdAt))||a.id.localeCompare(b.id));
+}
+function sortRegisterRows(rows,mode,customIds=[]){
+ const rank=new Map(customIds.map((id,index)=>[id,index]));
+ const nullable=(a,b,dir)=>a==null?(b==null?0:1):b==null?-1:(a-b)*dir;
+ return [...rows].sort((a,b)=>{
+   let n=0;
+   switch(mode){
+     case 'custom':n=(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity);break;
+     case 'name-asc':case 'name-desc':n=a.name.localeCompare(b.name,'zh-CN',{numeric:true,sensitivity:'base'})*(mode.endsWith('asc')?1:-1);break;
+     case 'created-asc':case 'created-desc':n=String(a.createdAt).localeCompare(String(b.createdAt))*(mode.endsWith('asc')?1:-1);break;
+     case 'amount-asc':case 'amount-desc':n=nullable(a.budget,b.budget,mode.endsWith('asc')?1:-1);break;
+     case 'actual-asc':case 'actual-desc':n=nullable(a.actual,b.actual,mode.endsWith('asc')?1:-1);break;
+   }
+   return n||0;
+ });
 }
 function moveRegisterId(ids,moved,anchor,after){
  if(typeof moved!=='string'||typeof anchor!=='string'||typeof after!=='boolean'||moved===anchor||!ids.includes(moved)||!ids.includes(anchor))throw Object.assign(new Error('排序记录已变化，请刷新后重试'),{status:409});
@@ -291,19 +312,62 @@ function moveRegisterId(ids,moved,anchor,after){
  result.splice(result.indexOf(anchor)+(after?1:0),0,moved);
  return result;
 }
+// Keep a longest increasing sequence of existing ranks; only write changed rows.
+function planRegisterRanks(rows){
+ const n=rows.length,dp=Array(n).fill(0),prev=Array(n).fill(-1);let best=-1;
+ for(let i=0;i<n;i++){
+   const value=rows[i].registerOrder;if(!Number.isFinite(value))continue;
+   dp[i]=1;
+   for(let j=0;j<i;j++)if(dp[j]&&rows[j].registerOrder<value&&dp[j]+1>dp[i]){dp[i]=dp[j]+1;prev[i]=j;}
+   if(best<0||dp[i]>dp[best])best=i;
+ }
+ const keep=[];for(let i=best;i>=0;i=prev[i])keep.unshift(i);
+ const ranks=Array(n);for(const i of keep)ranks[i]=rows[i].registerOrder;
+ const anchors=[-1,...keep,n];
+ for(let k=0;k<anchors.length-1;k++){
+   const lo=anchors[k],hi=anchors[k+1],count=hi-lo-1;if(!count)continue;
+   const left=lo<0?(hi===n?0:ranks[hi]-1024*(count+1)):ranks[lo];
+   const right=hi===n?left+1024*(count+1):ranks[hi];
+   for(let i=1;i<=count;i++)ranks[lo+i]=left+(right-left)*i/(count+1);
+ }
+ if(ranks.some((x,i)=>!Number.isFinite(x)||(i>0&&x<=ranks[i-1])))for(let i=0;i<n;i++)ranks[i]=(i+1)*1024;
+ return rows.map((row,i)=>({row,rank:ranks[i]})).filter(x=>x.row.registerOrder!==x.rank);
+}
+function registerNeedsSync(rows,mode){
+ return rows.some((r,i)=>!Number.isFinite(r.registerOrder)||(i>0&&r.registerOrder<=rows[i-1].registerOrder))||
+   (mode!=='custom'&&sortRegisterRows(rows,mode).some((r,i)=>r.id!==rows[i].id));
+}
 async function saveRegisterOrder(env,kind,data){
  const fields=kind==='goals'?GOAL_FIELDS:PAIN_FIELDS;
  const source=kind==='goals'?env.NOTION_GOALS_SOURCE_ID:env.NOTION_PAINS_SOURCE_ID;
- const pages=await queryAll(env,source),page=registerOrderPage(pages,fields);
- const rows=kind==='goals'?pages.map(asGoal).filter(g=>GOAL_CODE.test(g.id)||(g.id===g.pageId&&g.name.trim())).sort(compareGoals):pages.map(p=>asPain(p,{})).filter(p=>/^P\d{3,}$/.test(p.id)).sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true})||a.pageId.localeCompare(b.pageId,'en'));
- const ids=[...new Set(registerOrderRows(rows,page,fields).map(row=>row.id))];
- const ordered=moveRegisterId(ids,data.moved,data.anchor,data.after),serialized=JSON.stringify(ordered);
- if(serialized.length>150000)throw Object.assign(new Error('登记簿排序记录过长'),{status:400});
+ const pages=await queryAll(env,source),page=registerOrderPage(pages,fields),config=registerConfig(page,fields);
+ const raw=kind==='goals'?pages.map(asGoal).filter(g=>GOAL_CODE.test(g.id)||(g.id===g.pageId&&g.name.trim())).sort(compareGoals):pages.map(p=>asPain(p,{})).filter(p=>/^P\d{3,}$/.test(p.id)).sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true}));
+ const rows=registerOrderRows(raw,page,fields),mode=data.mode??config.mode;
+ if(!REGISTER_MODES.includes(mode)||(kind==='pains'&&/^(amount|actual)-/.test(mode)))throw Object.assign(new Error('无效排序方式'),{status:400});
+ let customIds=config.mode==='custom'?rows.map(r=>r.id):config.customIds;
+ let ordered;
+ if(Object.hasOwn(data,'moved')){
+   if(config.mode!=='custom'||mode!=='custom')throw Object.assign(new Error('请先选择自定义排序'),{status:409});
+   const ids=moveRegisterId(rows.map(r=>r.id),data.moved,data.anchor,data.after);
+   ordered=sortRegisterRows(rows,'custom',ids);customIds=ids;
+ }else if(mode==='custom'){
+   ordered=config.mode==='custom'?rows:sortRegisterRows(rows,'custom',customIds);customIds=ordered.map(r=>r.id);
+ }else ordered=sortRegisterRows(rows,mode);
+ const changes=planRegisterRanks(ordered);
+ if(changes.length>42)throw Object.assign(new Error('本次排序变动过多，请分批处理'),{status:409});
+ // Sequential writes respect Notion's average request limit and avoid mass parallel updates.
+ for(const {row,rank} of changes){
+   await notion(env,'/pages/'+row.pageId,{method:'PATCH',body:{properties:{'登记排序':{number:rank}}}});
+   if(changes.length>3)await new Promise(resolve=>setTimeout(resolve,350));
+ }
+ const serialized=JSON.stringify({mode,customIds});
  const chunks=serialized.match(/[\s\S]{1,1800}/g)||[];
  const props={[fields.note]:{rich_text:chunks.map(content=>({type:'text',text:{content}}))}};
- if(page)await notion(env,'/pages/'+page.id,{method:'PATCH',body:{properties:props}});
- else await notion(env,'/pages',{method:'POST',body:{parent:{type:'data_source_id',data_source_id:source},properties:{...props,[fields.id]:textValue(REGISTER_ORDER_CODE),[fields.name]:titleValue('登记簿排序（系统）')}}});
- return ordered;
+ if(!page||mode!==config.mode||JSON.stringify(customIds)!==JSON.stringify(config.customIds)){
+   if(page)await notion(env,'/pages/'+page.id,{method:'PATCH',body:{properties:props}});
+   else await notion(env,'/pages',{method:'POST',body:{parent:{type:'data_source_id',data_source_id:source},properties:{...props,[fields.id]:textValue(REGISTER_ORDER_CODE),[fields.name]:titleValue('登记簿排序（系统）')}}});
+ }
+ return ordered.map(r=>r.id);
 }
 async function state(env){
   const [goalPages,painPages]=await Promise.all([queryAll(env,env.NOTION_GOALS_SOURCE_ID),queryAll(env,env.NOTION_PAINS_SOURCE_ID)]);
@@ -322,7 +386,9 @@ async function state(env){
     return {...pain,category};
   }).sort((a,b)=>a.id.localeCompare(b.id,'en',{numeric:true})||a.pageId.localeCompare(b.pageId,'en'));
   pains=registerOrderRows(pains,registerOrderPage(painPages,PAIN_FIELDS),PAIN_FIELDS);
-  return {ok:true,version:'V2.0.3',goals,pains,hierarchy,goalRoot,linkTargets,summary:{goalCount:goals.length,painCount:pains.length,...financialSummary(goals,hierarchy.goals)}};
+  const registerModes={goals:registerConfig(registerOrderPage(goalPages,GOAL_FIELDS),GOAL_FIELDS).mode,pains:registerConfig(registerOrderPage(painPages,PAIN_FIELDS),PAIN_FIELDS).mode};
+  const registerOrderStale={goals:registerNeedsSync(goals,registerModes.goals),pains:registerNeedsSync(pains,registerModes.pains)};
+  return {ok:true,version:'V2.0.3',goals,pains,hierarchy,goalRoot,linkTargets,registerModes,registerOrderStale,summary:{goalCount:goals.length,painCount:pains.length,...financialSummary(goals,hierarchy.goals)}};
 }
 function compareGoals(a,b){
   const left=a.budget,right=b.budget;

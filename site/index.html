@@ -69,6 +69,7 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
 .register-card-dragging{opacity:.45;cursor:grabbing!important}
 .register-card-target{outline:2px solid #8ce9cf;outline-offset:-2px;background:#23454a!important}
 .register-reordering{user-select:none;cursor:grabbing}
+.register,.pain-register{grid-auto-flow:row;direction:ltr}
 </style><link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#080d16">
 </head><body><main><header><div class="row"><span class="eyebrow">◈ &nbsp; WUXIE / LIFE ATLAS</span><b>人生规划控制台</b></div><small class="editor-only">V2.0.3 &nbsp; / &nbsp; Notion双向同步</small><small class="public-only">公开查看</small></header><div id="cloud-state" class="cloud-state wait" role="status" aria-live="polite">正在验证 Cloudflare Access 身份并连接 Notion 数据库……</div>
@@ -87,11 +88,11 @@ if (readOnlyView) document.documentElement.dataset.readOnly = '';
     </div><div id="pain-category-path" class="row"></div><div id="pain-category-layers" class="row"></div></div>
     <div class="pain-detail" id="pain-detail" aria-live="polite"></div>
   </div>
-  <div class="subheader"><div class="row between"><b>痛点登记簿</b><small id="pain-matches"></small></div><div class="row"><input id="pain-q" placeholder="搜索痛点、分类或对应目标名称" aria-label="搜索痛点"><button id="clear-pain-filter">清除筛选</button></div><div id="pain-register" class="pain-register"></div></div>
+  <div class="subheader"><div class="row between"><b>痛点登记簿</b><small id="pain-matches"></small></div><div class="row"><input id="pain-q" placeholder="搜索痛点、分类或对应目标名称" aria-label="搜索痛点"><button id="clear-pain-filter">清除筛选</button><select id="pain-register-sort" aria-label="痛點排序"><option value="custom">自訂拖動</option><option value="name-asc">名稱 ↑</option><option value="name-desc">名稱 ↓</option><option value="created-desc">建立時間 · 最新</option><option value="created-asc">建立時間 · 最早</option></select></div><div id="pain-register" class="pain-register"></div></div>
   <details id="pain-entry" data-entry><summary>＋ 继续登记痛点</summary><form id="pain-add-form" class="form-grid" novalidate><label>痛点名称<input id="new-pain-name" required maxlength="100" placeholder="填写真实需要解决的问题"></label><label>所属分类<select id="new-pain-tier"><option value="P0">刚需</option><option value="P1">软需</option><option value="P2">无需</option></select></label><label>补充说明（选填）<input id="new-pain-note" maxlength="230" placeholder="具体场景、影响等"></label><button class="primary" type="button" id="confirm-pain-add">确认登记痛点</button></form><div class="entry-error" id="pain-entry-feedback" role="status" aria-live="polite"></div></details>
 </section>
 <div class="layout"><section class="stage"><div class="toolbar"><b>目标星图</b><button id="home">总览</button><button id="back">上一级</button><div class="tools"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="reset">复位视角</button><button id="toggle-orbit" type="button">暂停旋转</button></div></div><div id="scene"><canvas aria-label="三维目标树，可用右侧节点列表浏览相同内容"></canvas></div><div class="caption">拖动旋转 · 滚轮缩放 · 点击节点进入下一层　｜　预算越大，球体越大、越靠近中心；未填预算位于最外层</div></section><aside id="detail"></aside></div>
-<section class="panel"><details open><summary>目标登记簿 <small id="goal-count-note">　GOAL INDEX / 30</small></summary><div class="row"><input id="q" aria-label="搜索目标" placeholder="搜索目标名称或分类"><select id="filter" aria-label="按分类筛选"><option value="">全部分类</option><option value="G001">现金财富积累目标</option><option value="G002">生活物质与消费目标</option><option value="G003">投资资产目标</option></select><small id="matches"></small></div><div id="register" class="register"></div>
+<section class="panel"><details open><summary>目标登记簿 <small id="goal-count-note">　GOAL INDEX / 30</small></summary><div class="row"><input id="q" aria-label="搜索目标" placeholder="搜索目标名称或分类"><select id="filter" aria-label="按分类筛选"><option value="">全部分类</option><option value="G001">现金财富积累目标</option><option value="G002">生活物质与消费目标</option><option value="G003">投资资产目标</option></select><select id="goal-register-sort" aria-label="目标排序"><option value="custom">自訂拖動</option><option value="name-asc">名稱 ↑</option><option value="name-desc">名稱 ↓</option><option value="created-desc">建立時間 · 最新</option><option value="created-asc">建立時間 · 最早</option><option value="amount-desc">計畫金額 ↓</option><option value="amount-asc">計畫金額 ↑</option><option value="actual-desc">實際金額 ↓</option><option value="actual-asc">實際金額 ↑</option></select><small id="matches"></small></div><div id="register" class="register"></div>
 <details id="goal-tree-manager" class="subheader editor-only">
  <summary>管理目标树分类</summary>
  <div class="row">
@@ -167,7 +168,8 @@ function goalPath(n){const parts=[],seen=new Set();let parent=nodes.get(n?.paren
 function underGoalCategory(n,id){if(!id)return true;const seen=new Set();let parent=nodes.get(n.parent);while(parent&&!seen.has(parent.id)){if(parent.id===id)return true;seen.add(parent.id);parent=nodes.get(parent.parent)}return false}
 function markRegisterCard(card,id){
  card.dataset.recordId=id;
- if(!readOnlyView){
+ const kind=card.classList.contains('pain-item')?'pains':'goals';
+ if(!readOnlyView&&(cloudSnapshot?.registerModes?.[kind]??'custom')==='custom'){
    const grip=document.createElement('span');grip.className='register-grip';grip.setAttribute('aria-hidden','true');grip.textContent='⠿';card.append(grip);
  }
  return card;
@@ -556,10 +558,18 @@ async function cloudApi(path,method='GET',body){
  return result;
 }
 async function loadCloud(){
- const data=await cloudApi('/api/state');
+ let data=await cloudApi('/api/state');
+ // Only the authenticated editor reconciles ranks; public views never write.
+ if(!readOnlyView){
+   let changed=false;
+   for(const kind of ['goals','pains'])if(data.registerOrderStale?.[kind]){await cloudApi('/api/register-order/'+kind,'PATCH',{mode:data.registerModes?.[kind]||'custom'});changed=true;}
+   if(changed)data=await cloudApi('/api/state');
+ }
  // 只有拿到有效云端快照后才开始更新视图，杜绝把网络故障误当成空数据。
  if(!Array.isArray(data.goals)||!Array.isArray(data.pains)||!data.summary)throw Error('Notion 返回数据结构不完整');
  cloudSnapshot=data;
+ el('goal-register-sort').value=data.registerModes?.goals||'custom';
+ el('pain-register-sort').value=data.registerModes?.pains||'custom';
  root.name=data.goalRoot?.name||defaultGoalRootName;
  el('atlas-title').textContent=root.name;
  el('goal-tree-name').textContent=root.name;
@@ -852,7 +862,7 @@ function bindRegisterDrag(list,kind){
    targetAt(d);frame=requestAnimationFrame(scrollFrame);
  }
  list.addEventListener('pointerdown',event=>{
-   if(registerDrag||!cloudReady||cloudBusy||cloudSyncing||!event.isPrimary||event.button!==0)return;
+   if(registerDrag||!cloudReady||cloudBusy||cloudSyncing||!event.isPrimary||event.button!==0||(cloudSnapshot?.registerModes?.[kind]??'custom')!=='custom')return;
    const card=event.target.closest('[data-record-id]');
    if(!card||!list.contains(card)||(event.pointerType==='touch'&&!event.target.closest('.register-grip')))return;
    registerDrag={list,kind,card,pointerId:event.pointerId,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,started:false,target:null};
@@ -895,6 +905,14 @@ function bindRegisterDrag(list,kind){
  list.addEventListener('lostpointercapture',event=>finish(event,true));
  list.addEventListener('click',event=>{if(Date.now()<registerClickBlockedUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
  list.addEventListener('dragstart',event=>event.preventDefault());
+}
+for(const [kind,id] of [['goals','goal-register-sort'],['pains','pain-register-sort']]){
+ const select=el(id);if(readOnlyView)select.disabled=true;
+ select.addEventListener('change',()=>{
+   if(readOnlyView||!cloudReady||cloudBusy||cloudSyncing||registerDrag){select.value=cloudSnapshot?.registerModes?.[kind]||'custom';return;}
+   const mode=select.value;select.disabled=true;
+   void withCloudSave(async()=>{await cloudApi('/api/register-order/'+kind,'PATCH',{mode});return '已保存';},null).finally(()=>{select.value=cloudSnapshot?.registerModes?.[kind]||'custom';select.disabled=false;});
+ });
 }
 bindRegisterDrag(el('register'),'goals');
 bindRegisterDrag(el('pain-register'),'pains');
