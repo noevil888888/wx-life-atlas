@@ -79,6 +79,12 @@ const desired=reg.sortRegisterRows(sampleRows,'name-asc');const changes=reg.plan
 if(!html.includes('id="goal-register-sort"')||!html.includes('id="pain-register-sort"')||!worker.includes("'登记排序':{number:rank}"))throw Error('Notion 双端排序缺失');
 for(const name of ['<dialog id="goal-entry"','<dialog id="pain-entry"','function appendRegisterAddCard(','appendRegisterAddCard(el(\'register\'),\'goal\')','appendRegisterAddCard(target,\'pain\')','entry.showModal()'])if(!html.includes(name))throw Error('末尾新增卡片功能缺失: '+name);
 for(const name of ['id="entry-actions"','id="open-goal-entry"','id="open-pain-entry"','<details id="pain-entry"','<details class="subheader" id="goal-entry"'])if(html.includes(name))throw Error('不应保留旧登记入口: '+name);
+for(const name of ['id="goal-category-dropdown"','id="goal-filter-menu"','function renderGoalFilterMenu(','function flattenGoalCategories(','category-menu-edit','category-menu-add'])if(!html.includes(name))throw Error('分类下拉管理缺失: '+name);
+for(const name of ['id="goal-tree-manager"','id="goal-category-list"','id="goal-root-rename"','id="goal-category-add"'])if(html.includes(name))throw Error('旧分类管理区不应保留: '+name);
+const flattenSource=html.slice(html.indexOf('function flattenGoalCategories('),html.indexOf('function setGoalFilterMenu('));
+const flatten=vm.runInNewContext(flattenSource+';flattenGoalCategories');
+const treeRows=flatten([{id:'a',parent:'root'},{id:'b',parent:'a'},{id:'c',parent:'root'}],'root');
+if(treeRows.map(x=>x.category.id+':'+x.depth).join()!=='a:0,b:1,c:0')throw Error('分类下拉层级错误');
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
