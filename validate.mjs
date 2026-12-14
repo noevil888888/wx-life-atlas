@@ -117,7 +117,7 @@ const orbitTest=vm.runInNewContext(`
  const window={innerWidth:1000,innerHeight:800,addEventListener(){}};
  const document={hidden:false,querySelector:()=>modal?{}:null,addEventListener:(key,fn)=>listeners[key]=fn};
  const canvas={getBoundingClientRect:()=>({width:500,height:400,top:visible?10:1000,bottom:visible?410:1400,left:10,right:510})};
- const draw=()=>draws++,releaseAtlasDrag=()=>{drag=null};
+ const refresh=()=>{},draw=()=>draws++,releaseAtlasDrag=()=>{drag=null};
  const requestAnimationFrame=fn=>{queue.set(++next,fn);return next},cancelAnimationFrame=id=>queue.delete(id);
  `+orbitSource+`
  function tick(t){const items=[...queue.values()];queue.clear();for(const fn of items)fn(t)}
@@ -133,6 +133,22 @@ const orbitTest=vm.runInNewContext(`
  ({initial,offscreen,resumed,dialogPaused,dialogResumed,stopped,restarted,hiddenStopped,final:draws,yaw});
  `);
 if(orbitTest.initial!==1||orbitTest.offscreen!==1||orbitTest.resumed!==2||orbitTest.dialogPaused!==2||orbitTest.dialogResumed!==3||orbitTest.stopped!==0||orbitTest.restarted!==4||orbitTest.hiddenStopped!==0||orbitTest.final!==5||orbitTest.yaw<=0)throw Error('星图自动旋转恢复测试失败: '+JSON.stringify(orbitTest));
+const startupScripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+if(!startupScripts[0].includes('var cloudSnapshot=null;')||startupScripts.slice(1).some(s=>s.includes('var cloudSnapshot=null;')))throw Error('共享快照必须在所有登记簿渲染前初始化');
+const initialRender=startupScripts.find(s=>s.includes('function markRegisterCard('));
+if(!initialRender||initialRender.indexOf('scheduleOrbit();\n// Start the animation')<0||initialRender.indexOf('scheduleOrbit();\n// Start the animation')>initialRender.lastIndexOf('refresh();'))throw Error('星图动画必须在首次登记簿渲染前启动');
+const startupCards=initialRender.slice(initialRender.indexOf('function markRegisterCard('),initialRender.indexOf('function register(){'));
+const earlyState=startupScripts[0].match(/var cloudSnapshot=null;/)[0];
+const initialCardTest=vm.runInNewContext(earlyState+`
+ const readOnlyView=false,ui=x=>x;
+ const element=()=>({dataset:{},classList:{contains:()=>false},children:[],append(x){this.children.push(x)},setAttribute(){},addEventListener(){}});
+ const document={createElement:element};
+ `+startupCards+`
+ const card=markRegisterCard(element(),'test'),list=element();
+ appendRegisterAddCard(list,'goal');
+ ({grip:card.children.length===1,disabled:list.children[0].disabled});
+ `);
+if(!initialCardTest.grip||!initialCardTest.disabled)throw Error('未加载 Notion 时初始卡片渲染失败');
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
