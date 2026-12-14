@@ -23,7 +23,7 @@ for(const name of ['Cf-Access-Jwt-Assertion','CF_ACCESS_AUD','NOTION_TOKEN','NOT
  if(!worker.includes(name))throw Error(`访问保护或云端绑定缺失: ${name}`);
 }
 // 用户界面只显示名称及分类层级；内部编号仍由原有后端管理。
-for(const name of ['id="category-parent"','function categoryOptions(','function goalPath(','function underGoalCategory(','function painPath(','function applyGoalCategories(','let title=p.n.name;']){
+for(const name of ['id="category-parent"','function categoryOptions(','function goalPath(','function underGoalCategory(','function painPath(','function applyGoalCategories(','let title=cardName(p.n.name);']){
  if(!html.includes(name))throw Error(`分类层级功能不存在: ${name}`);
 }
 if(html.includes('id="category-code"')||html.includes('id="category-code-row"')||html.includes("category.code+' · '+category.name"))throw Error('用户界面不应显示分类编号');
@@ -64,7 +64,7 @@ for(const [amount,expected] of [[0,"0 元"],[0,"0 元"],[-30,"-30 元"],[30,"30 
 for(const [amount,expected] of [[100000000,"1 亿"],[1000530000,"10.0053 亿"],[-1000530000,"-10.0053 亿"],[99990000,"9,999 万"],[9999,"9,999 元"],[-30,"-30 元"],[0,"0 元"],[10000,"1 万"]])if(formatAmount(amount)!==expected)throw Error('元万亿单位错误: '+amount);
 const incomeTitleSource=html.slice(html.indexOf('function incomeCategoryTitle('),html.indexOf('function renderFinancialDashboard('));
 const incomeTitle=vm.runInNewContext(incomeTitleSource+';incomeCategoryTitle');
-if(incomeTitle([{id:'G001',name:'搞钱计划'}])!=='搞钱计划'||incomeTitle([])!=='收入计划'||!html.includes("el('income-title').textContent=incomeCategoryTitle(activeHierarchy?.goals||[])"))throw Error('收入卡片未随分类名称同步');
+if(incomeTitle([{id:'G001',name:'搞钱计划'}])!=='搞钱计划'||incomeTitle([])!=='收入计划'||!html.includes("el('income-title').textContent=cardName(incomeCategoryTitle(activeHierarchy?.goals||[]))"))throw Error('收入卡片未随分类名称同步');
 for(const name of ['bindRegisterDrag(','markRegisterCard(','pointercancel','registerRank','/api/register-order/'])if(!html.includes(name))throw Error('登记簿拖动排序缺失: '+name);
 const moveSource=worker.slice(worker.indexOf('function moveRegisterId('),worker.indexOf('async function saveRegisterOrder('));
 const moveId=vm.runInNewContext(moveSource+';moveRegisterId');
@@ -89,6 +89,16 @@ const localeRows=JSON.parse(html.match(/const UI_ROWS=(\[[^\n]+\]);/)?.[1]||'[]'
 const localeCodes=JSON.parse(html.match(/const UI_LANGS=(\[[^\n]+\]);/)?.[1]||'[]');
 if(localeCodes.join()!=='zh-CN,zh-TW,en,ja,ko,fr,de,es'||localeRows.length<100||localeRows.some(row=>row.length!==8||row.some(value=>!value)))throw Error('八语言词典不完整');
 if(!html.includes('id="language-switch"')||!html.includes('localizeStaticUI();')||!html.includes("wrapper.textContent=ui(label)")||!html.includes("ui(next.planned)"))throw Error('语言切换或动态表单翻译缺失');
+const cardSource=html.slice(html.indexOf('const CARD_LABELS='),html.indexOf('function uiCount('));
+const card=vm.runInNewContext("const UI_LANGS=['zh-CN','zh-TW','en','ja','ko','fr','de','es'];const UI_LANG='en';"+cardSource+';({installCardTranslations,cardName})');
+card.installCardTranslations([['测试目标','測試目標','Test goal','テスト目標','테스트 목표','Objectif test','Testziel','Objetivo de prueba']]);
+if(card.cardName('测试目标')!=='Test goal'||card.cardName('測試目標')!=='Test goal'||card.cardName('改名后的目标')!=='改名后的目标')throw Error('卡片显示翻译错误');
+const savedSource=worker.slice(worker.indexOf('function cardTranslationRows('),worker.indexOf('async function state('));
+const readCards=vm.runInNewContext("const readPlain=p=>p?.text||'';"+savedSource+';cardTranslationRows');
+const sampleCard=['测试目标','測試目標','Test goal','テスト目標','테스트 목표','Objectif test','Testziel','Objetivo de prueba'];
+const metaCard={properties:{'卡片译文':{text:JSON.stringify([sampleCard])}}};
+if(readCards(metaCard,null,['测试目标']).length!==1||readCards(metaCard,null,['改名后的目标']).length!==0)throw Error('陈旧或非活动译文不应进入快照');
+for(const key of ['installCardTranslations(data.cardTranslations)','goalPath(n,true)','esc(cardName(p.name))','let title=cardName(p.n.name)','name=field(\'名称\',document.createElement(\'input\'),item.name)','translateRemainingCards(false)'])if(!html.includes(key))throw Error('卡片翻译或原文编辑缺失: '+key);
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);

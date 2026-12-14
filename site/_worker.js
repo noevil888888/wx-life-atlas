@@ -369,6 +369,22 @@ async function saveRegisterOrder(env,kind,data){
  }
  return ordered.map(r=>r.id);
 }
+// Read display-only translations from the existing private Notion metadata records.
+function cardTranslationRows(goalMeta,painMeta,names){
+ const active=new Set(names.filter(name=>typeof name==='string'));
+ const rows=new Map();
+ for(const page of [goalMeta,painMeta]){
+   try{
+     const parsed=JSON.parse(readPlain(page?.properties?.['卡片译文']));
+     if(!Array.isArray(parsed))continue;
+     for(const row of parsed){
+       if(!Array.isArray(row)||row.length!==8||row.some(value=>typeof value!=='string'||!value.trim()||value.length>1000))continue;
+       if(active.has(row[0])||active.has(row[1]))rows.set(row[0],row);
+     }
+   }catch{/* Missing or malformed optional translations never block the main data. */}
+ }
+ return [...rows.values()];
+}
 async function state(env){
   const [goalPages,painPages]=await Promise.all([queryAll(env,env.NOTION_GOALS_SOURCE_ID),queryAll(env,env.NOTION_PAINS_SOURCE_ID)]);
   const rootPage=goalPages.find(page=>readPlain(page.properties?.[GOAL_FIELDS.id])===CATEGORY_PREFIX+GOAL_ROOT);
@@ -388,7 +404,8 @@ async function state(env){
   pains=registerOrderRows(pains,registerOrderPage(painPages,PAIN_FIELDS),PAIN_FIELDS);
   const registerModes={goals:registerConfig(registerOrderPage(goalPages,GOAL_FIELDS),GOAL_FIELDS).mode,pains:registerConfig(registerOrderPage(painPages,PAIN_FIELDS),PAIN_FIELDS).mode};
   const registerOrderStale={goals:registerNeedsSync(goals,registerModes.goals),pains:registerNeedsSync(pains,registerModes.pains)};
-  return {ok:true,version:'V2.0.3',goals,pains,hierarchy,goalRoot,linkTargets,registerModes,registerOrderStale,summary:{goalCount:goals.length,painCount:pains.length,...financialSummary(goals,hierarchy.goals)}};
+  const cardTranslations=cardTranslationRows(registerOrderPage(goalPages,GOAL_FIELDS),registerOrderPage(painPages,PAIN_FIELDS),[goalRoot.name,...hierarchy.goals.map(c=>c.name),...goals.map(g=>g.name),...pains.map(p=>p.name)]);
+  return {ok:true,version:'V2.0.3',goals,pains,hierarchy,goalRoot,linkTargets,cardTranslations,registerModes,registerOrderStale,summary:{goalCount:goals.length,painCount:pains.length,...financialSummary(goals,hierarchy.goals)}};
 }
 function compareGoals(a,b){
   const left=a.budget,right=b.budget;
