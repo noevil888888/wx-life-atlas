@@ -437,7 +437,17 @@ function buildGoalProps({id,name,branch,budget,note},schema){
   if(budget!==undefined&&budget!==null)p['预算人民币']={number:budget};
   return p;
 }
-async function createGoal(env,data,existing,categories){
+// Save the new goal and reciprocal relation in one Notion write.
+function newGoalPainRelation(data,pains,schema){
+  if(!Object.hasOwn(data,'painId'))return null;
+  const pain=pains.find(p=>p.id===data.painId);
+  if(!pain||!pain.pageId||(data.painPageId&&data.painPageId!==pain.pageId))throw Object.assign(new Error('痛点已变化，请刷新后重试'),{status:409});
+  if(pain.links.length>=40)throw Object.assign(new Error('此痛点的关联目标已达到上限'),{status:400});
+  const property=schema['对应痛点'];
+  if(property?.type!=='relation'||property.relation?.type!=='dual_property'||(property.relation.dual_property?.synced_property_name&&property.relation.dual_property.synced_property_name!==PAIN_FIELDS.relation))throw Object.assign(new Error('Notion 缺少双向痛点关联，请检查数据库配置'),{status:409});
+  return {relation:[{id:pain.pageId}]};
+}
+async function createGoal(env,data,existing,categories,pains=[]){
   // New UI submits only category. Legacy backup imports may still submit branch alone.
   const category=Object.hasOwn(data,'category')?requireCategory('goals',data.category,categories,true):null;
   const branch=category!==null?budgetBranchForCategory(category,categories):data.branch;
@@ -446,6 +456,8 @@ async function createGoal(env,data,existing,categories){
   if(existing.some(g=>(category!==null?g.category===category:g.branch===branch)&&g.name.trim()===name))throw Object.assign(new Error('同一分类已存在此目标，请勿重复登记'),{status:409});
   const id=nextGoalCode(branch,existing),schema=await dataSourceSchema(env,env.NOTION_GOALS_SOURCE_ID);
   const props=buildGoalProps({id,name,branch,budget,note},schema);
+  const painRelation=newGoalPainRelation(data,pains,schema);
+  if(painRelation)props['对应痛点']=painRelation;
   if(category!==null){
     if(!schema[GOAL_FIELDS.parent])throw Object.assign(new Error('Notion 目标库缺少「上级编号」文本列'),{status:409});
     props[GOAL_FIELDS.parent]=textValue(CATEGORY_PREFIX+category);
@@ -556,7 +568,7 @@ async function api(request,env,url){
     }
     if(method==='POST'&&path==='/api/goals'){
       const data=await bodyJson(request),current=await state(env);
-      const goal=await createGoal(env,data,current.goals,current.hierarchy.goals);
+      const goal=await createGoal(env,data,current.goals,current.hierarchy.goals,current.pains);
       return json({ok:true,goal},201);
     }
     if(method==='POST'&&path==='/api/pains'){

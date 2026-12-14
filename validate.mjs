@@ -52,7 +52,7 @@ for(const category of ['G001','job','G002','food','G003','other','sub','V1.8']){
 }
 if(!html.includes("goalCategory.addEventListener('change',updateEditorAmountLabels)")||!html.includes("el('new-goal-category').addEventListener('change',updateNewGoalAmountLabel)"))throw Error('缺少分类切换时的动态金额标签');
 for(const name of ['function normalizePainLevel(','linkTargets','痛点等级固定为刚需、软需、无需'])if(!worker.includes(name))throw Error('痛点等级或关联功能缺失: '+name);
-for(const name of ['function painLinkTargets(','function painLinkLabel(','links=painLinkTargets(cloudSnapshot)'])if(!html.includes(name))throw Error('关联目标列表缺失: '+name);
+for(const name of ['function painLinkTargets(','function painLinkLabel(','for(const goal of painLinkTargets(cloudSnapshot))appendLink'])if(!html.includes(name))throw Error('关联目标列表缺失: '+name);
 const normalizeSource=worker.slice(worker.indexOf('function normalizePainLevel('),worker.indexOf('function numberGoalCategories('));
 const normalize=vm.runInNewContext("const PAIN_LEVELS=new Map([['P0','P0 刚需'],['P1','P1 软需'],['P2','P2 无需']]);const TIER_NAMES={L0:'P0 生存保障',L1:'P1 经济与职业安全',L2:'P2 健康与生活'};const defaultPainParent=id=>id==='L0'?'P0':'P1';"+normalizeSource+';normalizePainLevel');
 const legacy=[{id:'L0',name:'生存保障(刚需)',parent:'P0'},{id:'L2',name:'过多欲望（无需）',parent:'P1'},{id:'child',name:'旧分类',parent:'L0'}];
@@ -99,6 +99,14 @@ const sampleCard=['测试目标','測試目標','Test goal','テスト目標','�
 const metaCard={properties:{'卡片译文':{text:JSON.stringify([sampleCard])}}};
 if(readCards(metaCard,null,['测试目标']).length!==1||readCards(metaCard,null,['改名后的目标']).length!==0)throw Error('陈旧或非活动译文不应进入快照');
 for(const key of ['installCardTranslations(data.cardTranslations)','goalPath(n,true)','esc(cardName(p.name))','let title=cardName(p.n.name)','name=field(\'名称\',document.createElement(\'input\'),item.name)','translateRemainingCards(false)'])if(!html.includes(key))throw Error('卡片翻译或原文编辑缺失: '+key);
+for(const key of ['function linkedGoalAddButton(','linkedGoalAddButton(p.id)','linkedGoalAddButton(item.id,created=>','context.onCreated?.(createdGoal)','goalEntryContext=context'])if(!html.includes(key))throw Error('痛点新增关联目标入口缺失: '+key);
+if(html.includes('id="pain-select-goal"')||html.includes("el('pain-select-goal')"))throw Error('旧选择已有目标入口未移除');
+const newRelationSource=worker.slice(worker.indexOf('function newGoalPainRelation('),worker.indexOf('async function createGoal('));
+const newRelation=vm.runInNewContext("const PAIN_FIELDS={relation:'对应目标'};"+newRelationSource+';newGoalPainRelation');
+const testPain=[{id:'P001',pageId:'pain-page-id',links:['G002-01']}],dualSchema={'对应痛点':{type:'relation',relation:{type:'dual_property',dual_property:{synced_property_name:'对应目标'}}}};
+if(JSON.stringify(newRelation({painId:'P001'},testPain,dualSchema))!==JSON.stringify({relation:[{id:'pain-page-id'}]})||newRelation({},testPain,dualSchema)!==null)throw Error('新目标双向关联错误');
+let rejectedMissingPain=false;try{newRelation({painId:'P999'},testPain,dualSchema)}catch{rejectedMissingPain=true}if(!rejectedMissingPain)throw Error('无效痛点不能创建关联目标');
+let rejectedOneWay=false;try{newRelation({painId:'P001'},testPain,{'对应痛点':{type:'relation',relation:{type:'single_property'}}})}catch{rejectedOneWay=true}if(!rejectedOneWay||!worker.includes("props['对应痛点']=painRelation"))throw Error('必须使用双向 Notion Relation');
 if(html.includes('id="category-order"'))throw Error('分类编辑器不应继续提供手工排序字段');
 if(/(?:ntn_|secret_)[a-zA-Z0-9]{20,}/.test(html+worker))throw Error('疑似将 Notion 密钥写入了 GitHub 源码');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);

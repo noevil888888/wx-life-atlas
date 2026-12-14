@@ -140,6 +140,10 @@ function localizeStaticUI(){
 @media(max-width:500px){.category-dropdown{flex:1 1 160px;min-width:0}.category-menu{width:min(340px,calc(100vw - 76px))}}
 #language-switch{margin-inline-start:auto;max-width:160px;font-size:13px;min-height:34px}.stats .box{min-width:0}.stats strong{overflow-wrap:anywhere}.category-menu-choice{word-break:normal}html:not([lang^='zh']) .demand-tier strong{font-size:clamp(15px,2vw,25px)}
 #translate-cards[hidden]{display:none!important}#translate-cards{font-size:12px;min-height:34px}.item strong,.item span,.category-menu-choice{overflow-wrap:anywhere}html:not([lang^='zh']) .item{min-width:0}
+.linked-goal-add{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:40px;border:1px dashed #537c80;border-radius:8px;background:#142230;color:#a7ead7;font-size:24px;line-height:1;cursor:pointer}
+.linked-goal-add:hover:not(:disabled),.linked-goal-add:focus-visible{background:#1d3742;border-color:#a7ead7}
+#record-editor fieldset .linked-goal-add{display:flex;width:100%;margin-top:8px}
+[data-read-only] .linked-goal-add{display:none!important}
 </style><link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#080d16">
 </head><body><main><header><div class="row"><span class="eyebrow">◈ &nbsp; WUXIE / LIFE ATLAS</span><b>人生规划控制台</b></div><small class="editor-only">V2.0.3 &nbsp; / &nbsp; Notion双向同步</small><small class="public-only">公开查看</small><select id="language-switch" aria-label="Language / 語言"><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select><button id="translate-cards" type="button" hidden>补充卡片翻译</button></header><div id="cloud-state" class="cloud-state wait" role="status" aria-live="polite">正在验证 Cloudflare Access 身份并连接 Notion 数据库……</div>
@@ -416,9 +420,24 @@ function painLinkLabel(goal){
  const node=nodes.get(goal.id);
  return (node?goalPath(node,true)+' › ':'')+cardName(goal.name)+(goal.categoryTarget?' ('+ui('分类')+')':'');
 }
-function renderPainDetail(){const p=painById(painFocus);if(!p){el('pain-detail').textContent=ui('请选择痛点');return}const linked=linkedIds(p);const box=el('pain-detail');box.innerHTML='<small class="section-kicker">'+ui("痛点详情")+'</small><h3>'+esc(cardName(p.name))+'</h3><p class="tiny">'+esc(ui(painPath(p.tier)))+'</p><p>'+esc(p.note||ui('具体情况待补充。'))+'</p><h3>'+ui("对应目标")+'</h3><div class="mapped" id="mapped-goals"></div><div class="map-add"><select id="pain-select-goal" aria-label="'+ui('选择要关联的目标')+'"><option value="">'+ui("选择已有目标…")+'</option></select><button type="button" class="primary" id="pain-link">'+ui("关联目标")+'</button></div><p class="tiny">'+ui("不能直接对应的痛点，先保留“待登记目标”；新增目标后再关联。关联不等于已经解决。")+'</p>';
-const area=el('mapped-goals');if(!linked.length)area.innerHTML='<span class="tiny">'+ui("待登记对应目标")+'</span>';else for(const id of linked){let b=document.createElement('button');b.className='chip';b.textContent=cardName(nodes.get(id).name);b.title=ui('点击查看对应目标');b.onclick=()=>route(id);area.append(b)}
-const opts=el('pain-select-goal');for(const goal of painLinkTargets(cloudSnapshot)){const opt=document.createElement('option');opt.value=goal.id;opt.textContent=painLinkLabel(goal);opts.append(opt)}el('pain-link').onclick=()=>{const id=opts.value;if(!id||linked.includes(id))return;const arr=Array.isArray(painLinks[p.id])?painLinks[p.id]:[];painLinks[p.id]=[...new Set([...arr,id])];persistV18(linksKey,painLinks);renderPain()}}
+function linkedGoalAddButton(painId,onCreated){
+ const button=document.createElement('button');
+ button.type='button';button.className='linked-goal-add editor-only';button.textContent='＋';
+ button.setAttribute('aria-label',ui('新增目標'));button.title=ui('新增目標');
+ button.disabled=!cloudSnapshot;
+ button.onclick=()=>openEntry('goal',{painId,onCreated});
+ return button;
+}
+function renderPainDetail(){
+ const p=painById(painFocus),box=el('pain-detail');
+ if(!p){box.textContent=ui('请选择痛点');return}
+ const linked=linkedIds(p);
+ box.innerHTML='<small class="section-kicker">'+ui('痛点详情')+'</small><h3>'+esc(cardName(p.name))+'</h3><p class="tiny">'+esc(ui(painPath(p.tier)))+'</p><p>'+esc(p.note||ui('具体情况待补充。'))+'</p><h3>'+ui('对应目标')+'</h3><div class="mapped" id="mapped-goals"></div>';
+ const area=el('mapped-goals');
+ if(!linked.length){const empty=document.createElement('span');empty.className='tiny';empty.textContent=ui('待登记对应目标');area.append(empty);}
+ for(const id of linked){const node=nodes.get(id);if(!node)continue;const button=document.createElement('button');button.className='chip';button.textContent=cardName(node.name);button.title=ui('点击查看对应目标');button.onclick=()=>route(id);area.append(button);}
+ if(!readOnlyView)area.append(linkedGoalAddButton(p.id));
+}
 function renderPainRegister(){let query=el('pain-q').value.trim().toLowerCase();const items=allPains().filter(p=>(painTierFilter===null||belongsToPainCategory(p.tier,painTierFilter))&&[p.name,cardName(p.name),painPath(p.tier),...linkedIds(p).flatMap(id=>{const name=nodes.get(id)?.name||'';return [name,cardName(name)]})].join(' ').toLowerCase().includes(query));el('pain-count-note').textContent=uiCount(allPains().length,'个痛点');el('pain-matches').textContent=ui('匹配')+' '+uiCount(items.length,'项');const target=el('pain-register');target.replaceChildren();for(const p of items){const b=document.createElement('button');b.className='item pain-item'+(painFocus===p.id?' active-pain':'');b.innerHTML='<small>'+esc(ui(painPath(p.tier)))+'</small><strong>'+esc(cardName(p.name))+'</strong><span class="tag">'+(linkedIds(p).length?linkedIds(p).map(id=>esc(cardName(nodes.get(id)?.name||''))).join('、'):ui('待登记对应目标'))+'</span>';b.onclick=()=>{painFocus=p.id;renderPain();openRecordEditor('pains',p.id)};target.append(markRegisterCard(b,p.id))}if(!items.length&&readOnlyView)target.textContent=ui('没有匹配的痛点。');appendRegisterAddCard(target,'pain')}
 function renderPain(){
  const eligible=pain=>painTierFilter===null||belongsToPainCategory(pain.tier,painTierFilter);
@@ -455,12 +474,15 @@ el('file').onchange=async()=>{try{const file=el('file').files[0];if(!file)return
  const collisions=Object.entries(data.records).some(([id,val])=>id in records&&records[id]!==val);if(collisions&&!confirm('部分同一目标的实际值不同，是否用备份值覆盖？'))return;
  Object.assign(records,data.records);persistV18(goalsKey,customGoals);persistV18(painsKey,extraPains);persistV18(linksKey,painLinks);localStorage.setItem(key,JSON.stringify(records));updateBudgetView();refresh();simulateV18();renderPain();el('msg').textContent='已合并有效备份，原有目标和痛点没有被删除。';
  }catch(err){el('msg').textContent='无法读取备份：'+err.message}finally{el('file').value=''}};
-function openEntry(which){
+let goalEntryContext=null;
+function openEntry(which,context=null){
  if(readOnlyView||!cloudReady||cloudBusy||cloudSyncing)return;
  const goal=which==='goal',entry=el(which+'-entry');
  if(entry.open)return;
  el(which+'-entry-feedback').textContent='';
  if(goal){
+   goalEntryContext=context;
+   el('goal-entry-title').textContent=ui('新增目標');
    const filter=el('filter').value,select=el('new-goal-category');
    if(filter&&[...select.options].some(option=>option.value===filter))select.value=filter;
    updateNewGoalAmountLabel();
@@ -641,8 +663,8 @@ function cloudStatus(message,kind='ok'){
  cloudEl.textContent=ui(message);cloudEl.className='cloud-state'+(kind==='ok'?'':kind==='wait'?' wait':' error');
 }
 function blockActions(block){
- for(const id of ['confirm-goal-add','confirm-pain-add','close-goal-entry','close-pain-entry','pain-link']){const b=el(id);if(b)b.disabled=block}
- for(const card of document.querySelectorAll('.register-add-card,.category-menu-edit,.category-menu-add'))card.disabled=block;
+ for(const id of ['confirm-goal-add','confirm-pain-add','close-goal-entry','close-pain-entry']){const b=el(id);if(b)b.disabled=block}
+ for(const card of document.querySelectorAll('.register-add-card,.category-menu-edit,.category-menu-add,.linked-goal-add'))card.disabled=block;
 }
 async function cloudApi(path,method='GET',body){
  if(readOnlyView){
@@ -762,9 +784,7 @@ function refreshCardNames(){
  for(const option of el('filter').options){const category=activeHierarchy?.goals.find(c=>c.id===option.value);if(category)option.textContent=cardName(category.name);}
  for(const option of el('new-goal-category').options){const category=activeHierarchy?.goals.find(c=>c.id===option.value);if(category)option.textContent=cardName(category.name);}
  if(activeHierarchy)renderGoalFilterMenu(activeHierarchy.goals);
- const previous=el('pain-select-goal')?.value;
  renderFinancialDashboard(cloudSnapshot.summary);renderPain();refresh();
- if(previous&&el('pain-select-goal')&&[...el('pain-select-goal').options].some(option=>option.value===previous))el('pain-select-goal').value=previous;
 }
 async function translateRemainingCards(userGesture=false){
  if(cardTranslateBusy||!cloudSnapshot)return;
@@ -821,13 +841,21 @@ el('goal-add-form').onsubmit=async event=>{
  if(!name){feedback.textContent=ui("请填写目标名称");return}
  const budget=raw===''?null:Number(raw);
  if(budget!==null&&(!Number.isFinite(budget)||budget<0)){feedback.textContent=ui("金额不能小于0");return}
- let createdId=null;
+ const context=goalEntryContext;
+ let createdId=null,createdGoal=null;
  await withCloudSave(async()=>{
-   const result=await cloudApi('/api/goals','POST',{category,name,budget,note});
+   const payload={category,name,budget,note};
+   if(context?.painId){payload.painId=context.painId;payload.painPageId=cloudSnapshot?.pains.find(p=>p.id===context.painId)?.pageId;}
+   const result=await cloudApi('/api/goals','POST',payload);
+   createdGoal=result.goal;
    el('new-goal-name').value='';el('new-goal-budget').value='';el('new-goal-note').value='';
    createdId=result.goal.id;return '✓ '+ui('已登记')+' '+name+' · '+ui('并保存到 Notion 云端。');
  },feedback);
- if(createdId){el('goal-entry').close();if(nodes.has(createdId))route(createdId);}
+ if(createdId){
+   el('goal-entry').close();goalEntryContext=null;
+   if(context?.painId){context.onCreated?.(createdGoal);}
+   else if(nodes.has(createdId))route(createdId);
+ }
 };
 el('pain-add-form').onsubmit=async event=>{
  event.preventDefault();const feedback=el('pain-entry-feedback');
@@ -841,19 +869,6 @@ el('pain-add-form').onsubmit=async event=>{
    return '✓ '+ui('已登记')+' '+name+' · '+ui('并保存到 Notion 云端。');
  },feedback);
  if(createdId)el('pain-entry').close();
-};
-// 关联按钮会被原渲染方法重新生成，包装渲染以保证每次都调用服务器保存。
-const legacyPainDetail=renderPainDetail;
-renderPainDetail=function(){
- legacyPainDetail();
- const select=el('pain-select-goal'),link=el('pain-link');
- if(!select||!link)return;
- link.disabled=!cloudReady||cloudBusy;
- link.onclick=async()=>{
-   const item=painById(painFocus);if(!item||!select.value)return;
-   const ids=[...new Set([...linkedIds(item),select.value])];
-   await withCloudSave(async()=>{await cloudApi('/api/pains/'+encodeURIComponent(item.id),'PATCH',{links:ids});return item.name+' 已关联 '+(nodes.get(select.value)?.name||'目标')+'，并保存到 Notion。'},null);
- };
 };
 // 云端导出为 JSON；不依赖 localStorage。
 el('exporter').onclick=async()=>{
@@ -958,13 +973,21 @@ function openRecordEditor(kind,id){
  }else{
    const group=document.createElement('fieldset'),legend=document.createElement('legend');
    legend.textContent=ui('关联目标');group.append(legend);
-   links=painLinkTargets(cloudSnapshot).map(goal=>{
+   const appendLink=(goal,checked,before=null)=>{
      const label=document.createElement('label'),input=document.createElement('input');
-     input.type='checkbox';input.value=goal.id;input.checked=item.links.includes(goal.id);
-     label.append(input,painLinkLabel(goal));group.append(label);
-     return input;
+     input.type='checkbox';input.value=goal.id;input.checked=checked;
+     label.append(input,painLinkLabel(goal));group.insertBefore(label,before);
+     links.push(input);return input;
+   };
+   for(const goal of painLinkTargets(cloudSnapshot))appendLink(goal,item.links.includes(goal.id));
+   const addButton=linkedGoalAddButton(item.id,created=>{
+     if(!recordEditor.open||!group.isConnected||!created)return;
+     const existing=links.find(input=>input.value===created.id);
+     if(existing)existing.checked=true;
+     else appendLink(cloudSnapshot?.goals.find(g=>g.id===created.id)||created,true,addButton);
+     addButton.scrollIntoView({block:'nearest'});
    });
-   fields.append(group);
+   group.append(addButton);fields.append(group);
  }
  const controls=form.querySelectorAll('button');
  async function submit(method,payload){
